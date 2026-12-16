@@ -20,6 +20,7 @@ p{margin:6px 0}.mut{color:var(--mut)}p[role=alert]{position:sticky;top:env(safe-
 .card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:12px;min-width:0}
 button{font:600 15px var(--body);padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
 button.p{background:var(--acc);border-color:var(--acc);color:var(--accfg)}button.d{color:var(--bad)}
+label.imp{font:600 15px var(--body);padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:var(--card);color:var(--fg);display:inline-block}
 input,select,textarea{font:15px var(--body);padding:7px 9px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box}
 input[type=checkbox]{width:auto}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -573,7 +574,7 @@ function accountBar(){
 function vHome(){
   const items=Object.entries(list).sort((a,b)=>String(b[1].date).localeCompare(a[1].date));
   return `<h1>Tournois scolaires</h1><p class="mut">Créer, planifier et suivre en direct.</p>
-  ${canWrite?'<div class="row" style="margin:14px 0"><button class="p" data-act="new">Nouveau tournoi</button><button data-act="example">Essayer avec un exemple</button></div>':''}
+  ${canWrite?'<div class="row" style="margin:14px 0"><button class="p" data-act="new">Nouveau tournoi</button><button data-act="example">Essayer avec un exemple</button><label class="imp" style="cursor:pointer">Importer un tournoi<input id="imp" type="file" accept=".json,application/json" hidden></label></div>':''}
   ${items.length?items.map(([id,t])=>`<div class="card row" style="justify-content:space-between"><div><h3>${esc(t.name)}</h3><span class="mut">${esc([t.sport,fmtDate(t.date),t.place].filter(Boolean).join(' · '))}</span></div><button data-act="open" data-id="${esc(id)}">Ouvrir</button></div>`).join(''):`<div class="card"><p>Aucun tournoi pour l’instant.${canWrite?' Créez le premier, ou chargez l’exemple pour voir l’horaire, les scores et le tableau.':''}</p></div>`}`;
 }
 
@@ -958,6 +959,13 @@ function endDrag(e,cancel){
 }
 document.addEventListener('pointerup',e=>endDrag(e,false));
 document.addEventListener('pointercancel',e=>endDrag(e,true));
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='imp')return;const f=e.target.files[0];e.target.value='';if(!f||!canWrite)return;
+  try{const j=JSON.parse(await f.text());
+    const items=j.format==='tournoi-scolaire-export-v1'?j.tournaments:null;if(!items?.length)throw new Error('fichier non reconnu');
+    for(const it of items){let id=it.id;if(list[id])id=uid();await saveT(id,it.data);
+      for(const [mid,v] of Object.entries(it.scores||{}))await putScore(id,mid,v)}
+    msg='';render()}catch(err){msg='Import impossible : '+err.message;render()}});
 document.addEventListener('submit',async e=>{
   if(!e.target.matches('[data-login]'))return;e.preventDefault();
   const pw=document.getElementById('pw').value;loginMsg='Connexion…';render();
