@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Les deux seuls comptes autorisés à écrire (créés par vous dans Firebase > Authentication).
+    function editeur() { return request.auth != null && request.auth.token.email == 'editeur@tournoi.local'; }
+    function scoreur() { return request.auth != null && request.auth.token.email == 'scores@tournoi.local'; }
+
+    match /tournaments/{t} {
+      allow read: if true;            // tout le monde peut consulter avec le lien
+      allow write: if editeur();      // seul l'éditeur crée, modifie, supprime un tournoi
+      match /scores/{s} {
+        allow read: if true;
+        allow write: if editeur() || scoreur();   // les scores : éditeur ou compte « scores »
+      }
+    }
+  }
+}
