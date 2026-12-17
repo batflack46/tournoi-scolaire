@@ -330,15 +330,15 @@ const VIEWS=[['chrono','Chronologique'],['court','Par salle / terrain'],['team',
 function groups(t,data,mode){
   const all=data.sched.matches;
   if(mode==='court')return Array.from({length:data.sched.courts},(_,i)=>({key:'c'+i,title:courtName(t,i),matches:all.filter(m=>m.court===i)}));
-  if(mode==='cat')return t.categories.map(c=>({key:c.id,title:c.name,color:catColor(t,c.id),matches:all.filter(m=>m.cat===c.id)}));
+  if(mode==='cat')return t.categories.map(c=>({key:c.id,title:c.name,color:catColor(t,c.id),cat:c.id,matches:all.filter(m=>m.cat===c.id)}));
   if(mode==='pool')return t.categories.flatMap(c=>{const P=poolsOf(c),color=catColor(t,c.id);
-    const g=P.map((ts,p)=>({key:c.id+':'+p,title:`${c.name} · Groupe ${L(p)}`,color,note:'Équipes : '+ts.map(x=>x.name).join(', '),matches:all.filter(m=>m.cat===c.id&&m.pool===p)}));
-    const ko=all.filter(m=>m.cat===c.id&&m.level!==undefined);if(ko.length)g.push({key:c.id+':ko',title:`${c.name} · Phase finale`,color,matches:ko});return g});
+    const g=P.map((ts,p)=>({key:c.id+':'+p,cat:c.id,title:`${c.name} · Groupe ${L(p)}`,color,note:'Équipes : '+ts.map(x=>x.name).join(', '),matches:all.filter(m=>m.cat===c.id&&m.pool===p)}));
+    const ko=all.filter(m=>m.cat===c.id&&m.level!==undefined);if(ko.length)g.push({key:c.id+':ko',cat:c.id,title:`${c.name} · Phase finale`,color,matches:ko});return g});
   if(mode==='team')return t.categories.flatMap(c=>poolsOf(c).flatMap((ts,p)=>ts.map(x=>{
     const mine=all.filter(m=>data.res[m.id].a===x.id||data.res[m.id].b===x.id),ko=all.filter(m=>m.cat===c.id&&m.level!==undefined);
     const open=ko.filter(m=>!data.res[m.id].a||!data.res[m.id].b),alive=!data.tables[c.id][p].done||mine.some(m=>m.level!==undefined);
     const later=[...new Set(open.map(m=>`${m.phase.replace(/ \d+$/,'')} à ${toH(m.start)}`))];
-    return {key:x.id,title:x.name,team:x.id,color:catColor(t,c.id),sub:`${c.name} · Groupe ${L(p)}`,matches:mine,note:alive&&later.length?'En cas de qualification : '+later.join(', '):''}})));
+    return {key:x.id,cat:c.id,title:x.name,team:x.id,color:catColor(t,c.id),sub:`${c.name} · Groupe ${L(p)}`,matches:mine,note:alive&&later.length?'En cas de qualification : '+later.join(', '):''}})));
   return [{key:'all',title:'Programme des matchs',matches:all}];
 }
 
@@ -402,7 +402,7 @@ function makePDF(t,data,o={}){
     page();
     list.forEach((g,n)=>{
       const need=28+(g.note?16:0)+Math.max(1,g.matches.length)*rh;
-      if(n&&(o.perPage||(!room(need)&&(need<H-140||!room(90)))))page();
+      if(n&&(o.perPage||(g.cat&&g.cat!==list[n-1].cat)||(!room(need)&&(need<H-140||!room(90)))))page();
       header(g);
       g.matches.forEach(m=>{
         if(!room(rh)){page();header(g,true)}
@@ -423,8 +423,8 @@ function makePDF(t,data,o={}){
     const cols=[['#',26],['Équipe',0],['J',30],['G',30],['N',30],['P',30],['Diff.',42],['Pts',34]];
     cols[1][1]=W-2*M-20-222;
     page();text(M,y+10,'Classements des groupes',{z:14,b:true});y+=24;
-    t.categories.forEach(c=>data.tables[c.id].forEach((rows,p)=>{
-      if(!room(48+rows.length*18))page();
+    t.categories.forEach((c,ci)=>data.tables[c.id].forEach((rows,p)=>{
+      if(!room(48+rows.length*18)||(ci>0&&p===0))page();
       const col=catColor(t,c.id);box(M,y,W-2*M,20,col,4);
       let x=M+10;cols.forEach((k,i)=>{text(x,y+13.5,i===1?`${c.name} · Groupe ${L(p)}`:k[0],{z:9.5,b:true,col:onColor(col),max:k[1]-4});x+=k[1]});y+=22;
       rows.forEach((r,i)=>{if(i%2===0)box(M,y,W-2*M,18,tint(col,.09));let x=M+10;
